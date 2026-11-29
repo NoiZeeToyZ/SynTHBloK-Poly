@@ -45,7 +45,7 @@ inline NVGcolor shift(NVGcolor c) {
 inline NVGcolor tRGB(unsigned char r, unsigned char g, unsigned char b) { return shift(nvgRGB(r, g, b)); }
 inline NVGcolor tRGBA(unsigned char r, unsigned char g, unsigned char b, unsigned char a) { return shift(nvgRGBA(r, g, b, a)); }
 inline NVGcolor amber(int a = 255) { return shift(nvgRGBA(255, 190, 90, a)); }
-inline NVGcolor dim() { return shift(nvgRGBA(255, 190, 90, 130)); }
+inline NVGcolor dim() { return shift(nvgRGBA(255, 190, 90, 185)); }   // polish Nov 29 2026: alpha 130 -> 185 = 3.75 -> 6.6:1 on the OLED body
 inline NVGcolor green() { return shift(nvgRGBA(120, 230, 90, 255)); }
 inline NVGcolor outline(int a = 80) { return shift(nvgRGBA(255, 180, 90, a)); }
 inline NVGcolor litFill() { return shift(nvgRGBA(255, 112, 15, 235)); }
@@ -101,11 +101,11 @@ inline void mtxTitle(NVGcontext* vg, const char* name) {
     nvgFontSize(vg, 11.f);
     nvgTextLetterSpacing(vg, 0.f);
     nvgFillColor(vg, nvgRGB(0xff, 0xff, 0xff));
-    nvgText(vg, mm2px(8.5f), mm2px(3.5f), "SynTHBloK", NULL);
+    nvgText(vg, mm2px(11.5f), mm2px(3.5f), "SynTHBloK", NULL);   // polish Nov 29 2026: 8.5 -> 11.5 mm, clear of VCV's top-left screw spot
     nvgFontSize(vg, 10.f);
     nvgTextLetterSpacing(vg, 0.8f);
     nvgFillColor(vg, shift(nvgRGB(0xff, 0x7a, 0x00)));
-    nvgText(vg, mm2px(8.5f), mm2px(6.4f), name, NULL);
+    nvgText(vg, mm2px(11.5f), mm2px(6.4f), name, NULL);
     nvgTextLetterSpacing(vg, 0.f);
 }
 inline void midiMenu(midi::Port* port, const char* title) {
