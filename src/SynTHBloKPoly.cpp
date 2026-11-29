@@ -893,10 +893,9 @@ struct SynTHBloKPolyWidget : ModuleWidget {
         auto mm = [](float x, float y) { return mm2px(Vec(x, y)); };
 
         // Screws
-        addChild(createWidgetCentered<SocketScrew>(mm(3.5f, 3.5f)));
-        addChild(createWidgetCentered<SocketScrew>(mm(42.22f, 3.5f)));
-        addChild(createWidgetCentered<SocketScrew>(mm(3.5f, 125.0f)));
-        addChild(createWidgetCentered<SocketScrew>(mm(42.22f, 125.0f)));
+        // Panel polish (Nov 29 2026): VCV screw spots + NoiZee ToYz lettering on the bottom rail
+        addStdScrews(this);
+        addNztFooter(this);
 
         {   // tiny RGB LEDs
             int nn; const SynTHBloKPoly::LedK* kk = SynTHBloKPoly::kLeds(nn);
