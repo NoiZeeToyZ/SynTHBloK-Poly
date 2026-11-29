@@ -955,6 +955,7 @@ struct SynTHBloKPolyWidget : ModuleWidget {
         // Volume + audio outs
         addParam(createParamCentered<RoundSmallBlackKnob>(mm(8.f, 115.f), module, SynTHBloKPoly::POLY_VOL_PARAM));
 
+        addOutPlate(this, 23.0f, 107.3f, 43.0f, 121.9f);   // output plate (Nov 28 2026): L OUT R
         addOutput(createOutputCentered<BlackJack>(mm(28.f, 115.f), module, SynTHBloKPoly::POLY_AUDIO_L_OUTPUT));
         addOutput(createOutputCentered<BlackJack>(mm(38.f, 115.f), module, SynTHBloKPoly::POLY_AUDIO_R_OUTPUT));
     }
