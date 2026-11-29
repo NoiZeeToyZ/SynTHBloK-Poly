@@ -30,6 +30,42 @@ inline void addNztFooter(app::ModuleWidget* mw) {
     w->setSvg(APP->window->loadSvg(asset::plugin(pluginInstance, "res/NztLettering.svg")));
     w->box.pos = Vec(std::round((mw->box.size.x - w->box.size.x) * 0.5f), RACK_GRID_HEIGHT - RACK_GRID_WIDTH * 0.5f - w->box.size.y * 0.5f);
     mw->addChild(w);
+    // (Nick, Nov 29 2026, "no borders on faceplates") hide Rack's default grey panel edge line on our SVG panels
+    if (app::SvgPanel* sp = dynamic_cast<app::SvgPanel*>(mw->getPanel())) {
+        if (sp->panelBorder) sp->panelBorder->hide();
+        if (sp->fb) sp->fb->setDirty();
+    }
+}
+// (Nick, Nov 29 2026, "add behind all the audio outs", colour B) OUTPUT PLATE: VCV's convention of putting outputs on a
+// contrasting plate. Lightens whatever is already drawn under it by `lift` per channel (card #141414 + 13 -> #212121, the
+// DUAL FILTER shade, Nov 29 2026; white labels and the orange audio-out rings stay as they are), then a thin orange edge. Add it right after setPanel() /
+// addNztFooter() and BEFORE the jacks, so the jacks draw on top. Rect in mm (x0, y0) .. (x1, y1).
+struct NztOutPlate : widget::TransparentWidget {
+    int lift = 13;   // added per channel: card colour + lift = #212121
+    void draw(const DrawArgs& a) override {
+        const float r = mm2px(1.f);
+        // (Nov 29 2026, Nick) one plate colour on every module, the DUAL FILTER shade #212121. Added on top (not painted)
+        // so the panel's captions under it stay visible: #141414 card + 13 = #212121 (DUAL FILTER's #0b0b0b card uses lift 22)
+        nvgSave(a.vg);
+        nvgGlobalCompositeOperation(a.vg, NVG_LIGHTER);
+        nvgBeginPath(a.vg);
+        nvgRoundedRect(a.vg, 0.f, 0.f, box.size.x, box.size.y, r);
+        nvgFillColor(a.vg, nvgRGB(lift, lift, lift));
+        nvgFill(a.vg);
+        nvgRestore(a.vg);
+        nvgBeginPath(a.vg);
+        const float sw = mm2px(0.3f);
+        nvgRoundedRect(a.vg, sw * 0.5f, sw * 0.5f, box.size.x - sw, box.size.y - sw, r);
+        nvgStrokeColor(a.vg, nvgRGBA(255, 122, 0, 150));
+        nvgStrokeWidth(a.vg, sw);
+        nvgStroke(a.vg);
+    }
+};
+inline void addOutPlate(app::ModuleWidget* mw, float x0, float y0, float x1, float y1, int lift = 13) {
+    NztOutPlate* p = createWidget<NztOutPlate>(mm2px(Vec(x0, y0)));
+    p->lift = lift;
+    p->box.size = mm2px(Vec(x1 - x0, y1 - y0));
+    mw->addChild(p);
 }
 // The same lettering drawn straight into a face that draws itself (DREAM LAB), centred on width W.
 inline void drawNztFooter(NVGcontext* vg, float W) {
