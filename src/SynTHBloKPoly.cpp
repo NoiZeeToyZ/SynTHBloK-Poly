@@ -896,6 +896,7 @@ struct SynTHBloKPolyWidget : ModuleWidget {
         // Panel polish (Nov 29 2026): VCV screw spots + NoiZee ToYz lettering on the bottom rail
         addStdScrews(this);
         addNztFooter(this);
+        addLightSwap(this, "res/SynTHBloKPoly.svg");   // LIGHT PANEL (Dec 5 2026): the menu's light face
 
         {   // tiny RGB LEDs
             int nn; const SynTHBloKPoly::LedK* kk = SynTHBloKPoly::kLeds(nn);
@@ -919,11 +920,11 @@ struct SynTHBloKPolyWidget : ModuleWidget {
         addParam(createParamCentered<TL1105>(mm(28.f, 95.f), module, SynTHBloKPoly::MODE_PARAM));
 
         // Unison + Tone
-        addParam(createParamCentered<RoundBlackSnapKnob>(mm(8.f, 95.f), module, SynTHBloKPoly::UNISON_PARAM));
-        addParam(createParamCentered<RoundSmallBlackKnob>(mm(20.f, 95.f), module, SynTHBloKPoly::TONE_PARAM));
+        addParam(createParamCentered<NztGK_MSnap>(mm(8.f, 95.f), module, SynTHBloKPoly::UNISON_PARAM));
+        addParam(createParamCentered<NztGK_S>(mm(20.f, 95.f), module, SynTHBloKPoly::TONE_PARAM));
 
         // Chorus amount
-        addParam(createParamCentered<RoundBlackKnob>(mm(38.f, 95.f), module, SynTHBloKPoly::CHORUS_AMOUNT_PARAM));
+        addParam(createParamCentered<NztGK_M>(mm(38.f, 95.f), module, SynTHBloKPoly::CHORUS_AMOUNT_PARAM));
 
         // Info OLED between the knob row and GAIN / L / R
         PolyOled* od = new PolyOled;
@@ -933,10 +934,10 @@ struct SynTHBloKPolyWidget : ModuleWidget {
         addChild(od);
 
         // ADSR
-        addParam(createParamCentered<Trimpot>(mm(8.f, 78.f),  module, SynTHBloKPoly::ATTACK_PARAM));
-        addParam(createParamCentered<Trimpot>(mm(18.f, 78.f), module, SynTHBloKPoly::DECAY_PARAM));
-        addParam(createParamCentered<Trimpot>(mm(28.f, 78.f), module, SynTHBloKPoly::SUSTAIN_PARAM));
-        addParam(createParamCentered<Trimpot>(mm(38.f, 78.f), module, SynTHBloKPoly::RELEASE_PARAM));
+        addParam(createParamCentered<NztGK_T>(mm(8.f, 78.f),  module, SynTHBloKPoly::ATTACK_PARAM));
+        addParam(createParamCentered<NztGK_T>(mm(18.f, 78.f), module, SynTHBloKPoly::DECAY_PARAM));
+        addParam(createParamCentered<NztGK_T>(mm(28.f, 78.f), module, SynTHBloKPoly::SUSTAIN_PARAM));
+        addParam(createParamCentered<NztGK_T>(mm(38.f, 78.f), module, SynTHBloKPoly::RELEASE_PARAM));
 
         // Poly taps
         addOutput(createOutputCentered<BlackJack>(mm(8.f, 56.f), module, SynTHBloKPoly::ENV_POLY_OUTPUT));
@@ -953,14 +954,15 @@ struct SynTHBloKPolyWidget : ModuleWidget {
         addChild(createLightCentered<SmallLight<GreenLight>>(mm(28.f, 88.f), module, SynTHBloKPoly::STATUS_LIGHT));
 
         // Volume + audio outs
-        addParam(createParamCentered<RoundSmallBlackKnob>(mm(8.f, 115.f), module, SynTHBloKPoly::POLY_VOL_PARAM));
+        addParam(createParamCentered<NztGK_S>(mm(8.f, 115.f), module, SynTHBloKPoly::POLY_VOL_PARAM));
 
         addOutPlate(this, 23.0f, 107.3f, 43.0f, 121.9f);   // output plate (Nov 28 2026): L OUT R
         addOutput(createOutputCentered<BlackJack>(mm(28.f, 115.f), module, SynTHBloKPoly::POLY_AUDIO_L_OUTPUT));
         addOutput(createOutputCentered<BlackJack>(mm(38.f, 115.f), module, SynTHBloKPoly::POLY_AUDIO_R_OUTPUT));
     }
+    void appendContextMenu(Menu* menu) override { addLightMenu(menu, module); }   // LIGHT PANEL (Dec 5 2026)
 };
 
 
 
-Model* modelSynTHBloKPoly = createModel<SynTHBloKPoly, SynTHBloKPolyWidget>("Poly");
+Model* modelSynTHBloKPoly = createModel<WithLight<SynTHBloKPoly>, SynTHBloKPolyWidget>("Poly");
