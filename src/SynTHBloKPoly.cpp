@@ -3,6 +3,7 @@
 #include "SynTHBloKMix24.hpp"
 #include "OledUi.hpp"
 #include "PolyStack.hpp"
+#include "BoldFont.hpp"   // POLISH LOOK: the bold header title
 
 // ============================================================================
 // SynTHBloKPoly — Hybrid Polyphonic Engine (Rack 2.6, C++11 compliant)
@@ -299,8 +300,8 @@ struct SynTHBloKPoly : Module {
             {false, FLT_POLY_OUTPUT, 28.f, 50.9f},
             {false, PITCH_POLY_OUTPUT, 38.f, 50.9f},
             // under the L / R jacks (above them they sat on the labels)
-            {false, POLY_AUDIO_L_OUTPUT, 28.f, 120.4f},
-            {false, POLY_AUDIO_R_OUTPUT, 38.f, 120.4f}
+            {false, POLY_AUDIO_L_OUTPUT, 28.f, 121.0f},
+            {false, POLY_AUDIO_R_OUTPUT, 38.f, 121.0f}
         };
         n = (int)(sizeof(a) / sizeof(a[0])); return a;
     }
@@ -824,6 +825,208 @@ const int SynTHBloKPoly::stackIntervals[SynTHBloKPoly::NUM_STACKS][SynTHBloKPoly
     { 0,  3,  7, 12, 24}
 };
 
+// ---- POLISH LOOK (Dec 16 2026, Nick's approved mock-up mocks/Poly_polish_v1, rules mocks/POLISH_STANDARD.md): one accent
+// #ff7a00 for lit / on things and the knob value arcs, everything else neutral grey, no frames; the one-line header title.
+// Local copies of PolishTheme.hpp's parts (that header needs the MTX UI headers), so the shared headers stay as they are.
+// Jack rings keep RingPort's colouring (src/JackRings.hpp: audio out orange, audio in gold, the rest grey). ----
+namespace {
+// GrayKnob (same knob, same ring found from the panel's orange circle / tick-only ring), its value ring drawn on a NEUTRAL
+// dim track (was dim orange): grey all round, orange from the minimum up to the value.
+// The "tick-only" ring (NztGrayKnob.hpp's ringTickOnly modules: a thin ring just outside the knob) is looked up here once
+// the module widget knows its model: GrayKnob looks while the widget is still being built, before Rack sets the model.
+template <int K>
+struct PLKnob : nztgk::GrayKnob<K> {
+    bool plTickTried = false;
+    void plTickRing() {
+        if (plTickTried || this->ringR > 0.f) return;
+        app::ModuleWidget* mw = this->template getAncestorOfType<app::ModuleWidget>();
+        if (!mw || !mw->model) return;
+        plTickTried = true;
+        if (this->parent == mw && nztgk::ringTickOnly(mw->model->slug)) {
+            this->ringR = 0.5f * this->box.size.x + mm2px(0.48f);
+            this->ringW = mm2px(0.5f);
+        }
+    }
+    void drawLayer(const widget::Widget::DrawArgs& args, int layer) override {
+        rack::app::SvgKnob::drawLayer(args, layer);
+        if (layer == 1) plTickRing();
+        if (layer != 1 || this->ringR <= 0.f) return;
+        engine::ParamQuantity* pq = this->getParamQuantity();
+        float v = pq ? clamp(pq->getScaledValue(), 0.f, 1.f) : 0.5f;
+        float cx = 0.5f * this->box.size.x, cy = 0.5f * this->box.size.y;
+        float a0 = (float) M_PI * 0.75f, a1 = (float) M_PI * 2.25f;
+        nvgLineCap(args.vg, NVG_ROUND);
+        nvgStrokeWidth(args.vg, this->ringW);
+        nvgBeginPath(args.vg);
+        nvgArc(args.vg, cx, cy, this->ringR, a0, a1, NVG_CW);
+        nvgStrokeColor(args.vg, nvgRGBA(0xb4, 0xb4, 0xb4, 40));
+        nvgStroke(args.vg);
+        if (v > 0.001f) {
+            nvgBeginPath(args.vg);
+            nvgArc(args.vg, cx, cy, this->ringR, a0, a0 + (a1 - a0) * v, NVG_CW);
+            nvgStrokeColor(args.vg, nvgRGB(0xff, 0x7a, 0x00));
+            nvgStroke(args.vg);
+        }
+    }
+};
+template <int K>
+struct PLSnapKnob : PLKnob<K> {
+    PLSnapKnob() { this->snap = true; }
+};
+using PLK_T = PLKnob<0>;
+using PLK_S = PLKnob<1>;
+using PLK_M = PLKnob<2>;
+using PLK_MSnap = PLSnapKnob<2>;
+
+// An RGB status LED (same light ids) in the one orange: brightness = its knob's value (paramId set) or the brightest of
+// its three channels; a neutral light-grey lens while off (and in the module browser's preview).
+struct PLValueLight : GrayModuleLightWidget {
+    int paramId = -1;
+    PLValueLight() {
+        bgColor = nvgRGB(0xd0, 0xd0, 0xd0);
+        addBaseColor(nvgRGB(0xff, 0x7a, 0x00));
+    }
+    void step() override {
+        MultiLightWidget::step();
+        float b = 0.f;
+        if (module) {
+            if (paramId >= 0 && paramId < (int) module->paramQuantities.size() && module->paramQuantities[paramId])
+                b = clamp(module->paramQuantities[paramId]->getScaledValue(), 0.f, 1.f);
+            else
+                for (int i = 0; i < 3; i++) b = std::max(b, module->lights[firstLightId + i].getBrightness());
+        }
+        setBrightnesses({b});
+    }
+};
+// A light of the given diameter, centred on posPx (a fresh widget's box is infinite, so the size is set before centring).
+template <class W>
+inline W* plLight(Vec posPx, float dMm, engine::Module* m, int firstLightId) {
+    W* l = createWidget<W>(Vec(0.f, 0.f));
+    l->box.size = mm2px(Vec(dMm, dMm));
+    l->box.pos = posPx.minus(l->box.size.div(2.f));
+    l->module = m;
+    l->firstLightId = firstLightId;
+    return l;
+}
+inline PLValueLight* plValueLight(Vec posMm, float dMm, engine::Module* m, int firstLightId, int paramId = -1) {
+    PLValueLight* l = plLight<PLValueLight>(mm2px(posMm), dMm, m, firstLightId);
+    l->paramId = paramId;
+    return l;
+}
+// A single-colour status light (was red / green / yellow): orange when lit, a dark grey lens when off.
+struct PLOrangeLight : GrayModuleLightWidget {
+    PLOrangeLight() {
+        bgColor = nvgRGB(0x3a, 0x3a, 0x3d);
+        addBaseColor(nvgRGB(0xff, 0x7a, 0x00));
+    }
+};
+
+// The house output plate: tonal lift + a SOLID orange 0.3 mm edge (Nick, Dec 16 2026 21:44). Still an NztOutPlate, so
+// the LIGHT PANEL swap keeps switching it.
+struct PLOutPlate : NztOutPlate {
+    void draw(const DrawArgs& a) override {
+        const float r = mm2px(1.f);
+        nztPlateFill(a.vg, box.size, r, lift, light && !darkCard);   // (Dec 17 2026) light face: the dark plate of mock A
+        nvgBeginPath(a.vg);
+        const float sw = mm2px(0.3f);
+        nvgRoundedRect(a.vg, sw * 0.5f, sw * 0.5f, box.size.x - sw, box.size.y - sw, r);
+        nvgStrokeColor(a.vg, nvgRGB(0xff, 0x7a, 0x00));
+        nvgStrokeWidth(a.vg, sw);
+        nvgStroke(a.vg);
+    }
+};
+inline PLOutPlate* plOutPlate(app::ModuleWidget* mw, float x0, float y0, float x1, float y1, int lift = 13) {
+    PLOutPlate* p = createWidget<PLOutPlate>(mm2px(Vec(x0, y0)));
+    p->lift = lift;
+    p->box.size = mm2px(Vec(x1 - x0, y1 - y0));
+    mw->addChild(p);
+    return p;
+}
+
+// The header title (approved 21:17). One line (PolishTheme.hpp's PTTitle): the name in white bold at x 11.5 mm, then a
+// small grey spaced description on the same baseline. Narrow form (`narrow`): the name centred on the panel, the
+// description centred on a small second line under it (POLISH_STANDARD TITLE rule for narrow modules).
+struct PLTitle : TransparentWidget {
+    const char* name = "";
+    const char* desc = "";
+    bool narrow = false;
+    float nameSize = 13.2f, nameLs = 2.6f, nameBase = 12.3f;   // narrow form: SVG font size, spacing, baseline (px)
+    void draw(const DrawArgs& args) override {   // HEADER TITLE (Dec 17 2026): the one shared rule (NztTitleFont.hpp)
+        nztHeaderTitle(args.vg, this, name, desc);
+    }
+    static PLTitle* create(const char* name, const char* desc) {   // one line, at mm (11.5, 0)
+        PLTitle* t = createWidget<PLTitle>(mm2px(Vec(11.5f, 0.f)));
+        t->box.size = mm2px(Vec(130.f, 7.f));
+        t->name = name; t->desc = desc;
+        return t;
+    }
+    static PLTitle* createNarrow(float panelWmm, const char* name, const char* desc) {   // centred, two lines
+        PLTitle* t = createWidget<PLTitle>(Vec(0.f, 0.f));
+        t->box.size = Vec(mm2px(panelWmm), mm2px(7.f));
+        t->name = name; t->desc = desc; t->narrow = true;
+        return t;
+    }
+};
+} // namespace
+
+namespace {
+// POLISH LOOK: the screens and display keys in the neutral look (PolishTheme.hpp's local `oled`, copied: that header needs
+// the MTX UI headers). This `oled` hides ::oled for the code after it in this file only; the shared OledUi.hpp stays as
+// it is. Like MTX-DRUM, the code below draws its colours as given (no light-panel remap: the macros are switched off here
+// and back on after the screens).
+#undef nvgFillColor
+#undef nvgStrokeColor
+namespace oled {
+using namespace ::oled;
+inline NVGcolor grey(int v, int a = 255) { return nvgRGBA(v, v, v, a); }
+inline NVGcolor acc(int a = 255) { return ::oled::shift(nvgRGBA(0xff, 0x7a, 0x00, a)); }   // the one accent (BACKDROP themes still turn it)
+inline NVGcolor amber(int a = 255) { return grey(0xd6, a); }   // values: light grey
+inline NVGcolor dim() { return grey(0x9a); }                   // names: mid grey
+inline NVGcolor green() { return acc(); }
+inline NVGcolor outline(int a = 80) { return grey(0, 0); }    // no outlines
+inline NVGcolor litFill() { return acc(235); }
+inline NVGcolor offFill() { return nvgRGB(0x2c, 0x2c, 0x2e); }
+inline NVGcolor idle() { return nvgRGB(0x2a, 0x2a, 0x2d); }
+inline NVGcolor ink() { return nvgRGBA(20, 10, 2, 255); }
+inline void box(const widget::Widget::DrawArgs& args, float W, float H, NVGcolor stroke = outline(), float strokeW = 0.8f) {
+    nvgBeginPath(args.vg);
+    nvgRoundedRect(args.vg, 0.f, 0.f, W, H, 2.f);
+    nvgFillColor(args.vg, nvgRGB(0x0f, 0x0f, 0x10));   // near-black neutral, no frame
+    nvgFill(args.vg);
+}
+inline void dividerStroke(const widget::Widget::DrawArgs& args) {
+    nvgStrokeColor(args.vg, grey(0xb4, 40));
+    nvgStrokeWidth(args.vg, 0.6f);
+    nvgStroke(args.vg);
+}
+// the display key, filled (lit: orange, dark ink; unlit: grey, light text), no outline
+struct Cell : ::oled::Cell {
+    void drawLayer(const DrawArgs& args, int layer) override {
+        app::ParamWidget::drawLayer(args, layer);
+        if (layer != 1) return;
+        bool on = lit();
+        float W = box.size.x, H = box.size.y;
+        nvgBeginPath(args.vg);
+        nvgRoundedRect(args.vg, 0.f, 0.f, W, H, 1.2f);
+        nvgFillColor(args.vg, on ? acc() : offFill());
+        nvgFill(args.vg);
+        if (module && jack >= 0 && module->inputs[jack].isConnected()) {
+            nvgBeginPath(args.vg);
+            nvgCircle(args.vg, W - 2.4f, 2.4f, 1.1f);
+            nvgFillColor(args.vg, on ? ink() : amber());
+            nvgFill(args.vg);
+        }
+        std::shared_ptr<window::Font> font = APP->window->uiFont;
+        if (!font) return;
+        nvgFontFaceId(args.vg, font->handle);
+        nvgFontSize(args.vg, fontSize);
+        nvgTextAlign(args.vg, NVG_ALIGN_CENTER | NVG_ALIGN_MIDDLE);
+        nvgFillColor(args.vg, on ? ink() : amber());
+        nvgText(args.vg, W * 0.5f, H * 0.5f, label, NULL);
+    }
+};
+} // namespace oled
+
 // ============================================================================
 // INFO OLED: unison stack | chorus mode | chorus amount | voices (OledUi standard)
 // ============================================================================
@@ -880,6 +1083,12 @@ struct PolyOled : TransparentWidget {
     }
 };
 
+} // namespace (POLISH LOOK: PolyOled sits inside it, with the local oled)
+
+// (POLISH LOOK: back to the light-panel mapping)
+#define nvgFillColor(vg, c) nztFillColorMapped(vg, c)
+#define nvgStrokeColor(vg, c) nztStrokeColorMapped(vg, c)
+
 // ============================================================================
 // WIDGET
 // ============================================================================
@@ -897,47 +1106,48 @@ struct SynTHBloKPolyWidget : ModuleWidget {
         addStdScrews(this);
         addNztFooter(this);
         addLightSwap(this, "res/SynTHBloKPoly.svg");   // LIGHT PANEL (Dec 5 2026): the menu's light face
+        addChild(PLTitle::createNarrow(45.72f, "POLY", "UNISON ENGINE"));   // POLISH LOOK: the header title (was in the panel SVG)
 
         {   // tiny RGB LEDs
             int nn; const SynTHBloKPoly::LedK* kk = SynTHBloKPoly::kLeds(nn);
             for (int i = 0; i < nn; i++)
-                addChild(createLightCentered<TinyLight<RedGreenBlueLight>>(mm2px(Vec(kk[i].x, kk[i].y)), module, SynTHBloKPoly::KNOB_LED + i * 3));
+                addChild(plValueLight(Vec(kk[i].x, kk[i].y), 1.088f, module, SynTHBloKPoly::KNOB_LED + i * 3, kk[i].id));   // POLISH LOOK: orange = the knob's value
             const SynTHBloKPoly::LedJ* jj = SynTHBloKPoly::jLeds(nn);
             for (int i = 0; i < nn; i++)
-                addChild(createLightCentered<TinyLight<RedGreenBlueLight>>(mm2px(Vec(jj[i].x, jj[i].y)), module, SynTHBloKPoly::JACK_LED + i * 3));
+                addChild(plValueLight(Vec(jj[i].x, jj[i].y), 1.088f, module, SynTHBloKPoly::JACK_LED + i * 3));   // POLISH LOOK: orange = the signal
         }
 
         // Inputs
         addInput(createInputCentered<BlackJack>(mm(8.f, 21.4f), module, SynTHBloKPoly::POLY_VOCT_INPUT));
-        addChild(createLightCentered<TinyLight<RedLight>>(mm(4.6f, 16.3f),   module, SynTHBloKPoly::CLAMP_LIGHT));
-        addChild(createLightCentered<TinyLight<YellowLight>>(mm(11.4f, 16.3f), module, SynTHBloKPoly::SAFEMODE_LIGHT));
+        addChild(plLight<PLOrangeLight>(mm(4.6f, 16.3f), 1.088f, module, SynTHBloKPoly::CLAMP_LIGHT));   // POLISH LOOK: orange (was red)
+        addChild(plLight<PLOrangeLight>(mm(11.4f, 16.3f), 1.088f, module, SynTHBloKPoly::SAFEMODE_LIGHT));   // POLISH LOOK: orange (was yellow)
         addInput(createInputCentered<BlackJack>(mm(18.f, 21.4f), module, SynTHBloKPoly::POLY_GATE_INPUT));
         addInput(createInputCentered<BlackJack>(mm(28.f, 21.4f), module, SynTHBloKPoly::SPREAD_CV_INPUT));
         addInput(createInputCentered<BlackJack>(mm(38.f, 21.4f), module, SynTHBloKPoly::RESET_INPUT));
 
         // Chorus mode button
-        addChild(createLightCentered<SmallLight<GreenLight>>(mm(28.f, 95.f), module, SynTHBloKPoly::MODE_LIGHT));
+        addChild(plLight<PLOrangeLight>(mm(28.f, 95.f), 2.176f, module, SynTHBloKPoly::MODE_LIGHT));   // POLISH LOOK: orange (was green)
         addParam(createParamCentered<TL1105>(mm(28.f, 95.f), module, SynTHBloKPoly::MODE_PARAM));
 
         // Unison + Tone
-        addParam(createParamCentered<NztGK_MSnap>(mm(8.f, 95.f), module, SynTHBloKPoly::UNISON_PARAM));
-        addParam(createParamCentered<NztGK_S>(mm(20.f, 95.f), module, SynTHBloKPoly::TONE_PARAM));
+        addParam(createParamCentered<PLK_MSnap>(mm(8.f, 95.f), module, SynTHBloKPoly::UNISON_PARAM));
+        addParam(createParamCentered<PLK_S>(mm(20.f, 95.f), module, SynTHBloKPoly::TONE_PARAM));
 
         // Chorus amount
-        addParam(createParamCentered<NztGK_M>(mm(38.f, 95.f), module, SynTHBloKPoly::CHORUS_AMOUNT_PARAM));
+        addParam(createParamCentered<PLK_M>(mm(38.f, 95.f), module, SynTHBloKPoly::CHORUS_AMOUNT_PARAM));
 
         // Info OLED between the knob row and GAIN / L / R
         PolyOled* od = new PolyOled;
         od->module = module;
         od->box.pos  = mm(2.5f, 101.8f);
-        od->box.size = mm(40.72f, oled::kRow);
+        od->box.size = mm(40.72f, ::oled::kRow);
         addChild(od);
 
         // ADSR
-        addParam(createParamCentered<NztGK_T>(mm(8.f, 78.f),  module, SynTHBloKPoly::ATTACK_PARAM));
-        addParam(createParamCentered<NztGK_T>(mm(18.f, 78.f), module, SynTHBloKPoly::DECAY_PARAM));
-        addParam(createParamCentered<NztGK_T>(mm(28.f, 78.f), module, SynTHBloKPoly::SUSTAIN_PARAM));
-        addParam(createParamCentered<NztGK_T>(mm(38.f, 78.f), module, SynTHBloKPoly::RELEASE_PARAM));
+        addParam(createParamCentered<PLK_T>(mm(8.f, 78.f),  module, SynTHBloKPoly::ATTACK_PARAM));
+        addParam(createParamCentered<PLK_T>(mm(18.f, 78.f), module, SynTHBloKPoly::DECAY_PARAM));
+        addParam(createParamCentered<PLK_T>(mm(28.f, 78.f), module, SynTHBloKPoly::SUSTAIN_PARAM));
+        addParam(createParamCentered<PLK_T>(mm(38.f, 78.f), module, SynTHBloKPoly::RELEASE_PARAM));
 
         // Poly taps
         addOutput(createOutputCentered<BlackJack>(mm(8.f, 56.f), module, SynTHBloKPoly::ENV_POLY_OUTPUT));
@@ -951,14 +1161,14 @@ struct SynTHBloKPolyWidget : ModuleWidget {
         addInput(createInputCentered<BlackJack>(mm(28.f, 37.f), module, SynTHBloKPoly::POLY_FLT_IN_INPUT));
 
         // Gate light
-        addChild(createLightCentered<SmallLight<GreenLight>>(mm(28.f, 88.f), module, SynTHBloKPoly::STATUS_LIGHT));
+        addChild(plLight<PLOrangeLight>(mm(28.f, 88.f), 2.176f, module, SynTHBloKPoly::STATUS_LIGHT));   // POLISH LOOK: orange (was green)
 
         // Volume + audio outs
-        addParam(createParamCentered<NztGK_S>(mm(8.f, 115.f), module, SynTHBloKPoly::POLY_VOL_PARAM));
+        addParam(createParamCentered<PLK_S>(mm(8.f, 115.f), module, SynTHBloKPoly::POLY_VOL_PARAM));
 
-        addOutPlate(this, 23.0f, 107.3f, 43.0f, 121.9f);   // output plate (Nov 28 2026): L OUT R
-        addOutput(createOutputCentered<BlackJack>(mm(28.f, 115.f), module, SynTHBloKPoly::POLY_AUDIO_L_OUTPUT));
-        addOutput(createOutputCentered<BlackJack>(mm(38.f, 115.f), module, SynTHBloKPoly::POLY_AUDIO_R_OUTPUT));
+        plOutPlate(this, 23.0f, 107.9f, 43.0f, 122.5f);   // POLISH LOOK: solid orange edge;   // output plate (Nov 28 2026): L OUT R; ALIGN (Dec 17 2026): block down 0.6 to DELAY's bottom-row line (115.6 mm)
+        addOutput(createOutputCentered<BlackJack>(mm(28.f, 115.6f), module, SynTHBloKPoly::POLY_AUDIO_L_OUTPUT));
+        addOutput(createOutputCentered<BlackJack>(mm(38.f, 115.6f), module, SynTHBloKPoly::POLY_AUDIO_R_OUTPUT));
     }
     void appendContextMenu(Menu* menu) override { addLightMenu(menu, module); }   // LIGHT PANEL (Dec 5 2026)
 };
