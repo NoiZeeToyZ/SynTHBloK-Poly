@@ -8,7 +8,40 @@ A free VCV Rack 2 module by **NoiZee ToyZ**, part of **[SynTHBloK](https://githu
 
 <img src="images/Poly.png" height="380" alt="Poly in VCV Rack">
 
-A polyphonic engine that runs up to eight voices. Stacked unison with a live display, spread, gentle saturation on every voice, a tone control and post-mix chorus. Takes V/OCT, gate, spread and reset, and sends polyphonic envelope, VCA, filter and pitch outputs back out.
+A polyphonic synth voice with up to eight notes, stacked saws, a filter, an envelope and a chorus.
+
+## First patch
+
+1. Patch a polyphonic pitch cable into **VOCT** and the matching gates into **GATE**. Rack's MIDI to CV module gives you both.
+2. Patch **L** and **R** to your mixer.
+3. Turn **UNISON** to stack intervals on each note, and press **MODE** for chorus.
+
+## Controls
+
+| Control | What it does |
+|---|---|
+| **A**, **D**, **S**, **R** | The envelope: attack, decay, sustain, release |
+| **UNISON** | What is stacked on each note: single, 5th, octave, 5th + octave, two octaves, minor, major, octave + 5th, stacked 5ths, stacked octaves, or full |
+| **TONE** | Each voice's filter, dark to bright |
+| **MODE** | Chorus: OFF, LITE, WIDE, ENS (ensemble) |
+| **CHORUS** | Chorus amount |
+| **GAIN** | Output level |
+
+The screen shows the stack (STK), the chorus (CHO), its amount (AMT) and how many voices are playing (V).
+
+## Jacks
+
+| Jack | What it does |
+|---|---|
+| **VOCT** | Notes, one channel per voice |
+| **GATE** | Gates, one channel per voice |
+| **SPREAD** | CV for how far the voices are detuned |
+| **RESET** | Restarts every oscillator together |
+| **ENV** (in) | Your own envelope, in place of A D S R |
+| **VCA** (in) | Level, 0 to 10 V |
+| **FLT** (in) | Audio into each voice's filter |
+| **ENV**, **VCA**, **FLT**, **PITCH** (out) | Each voice's envelope, level, filtered sound and pitch, as polyphonic cables |
+| **L**, **R** | The finished stereo sound |
 
 ## In this repo
 
