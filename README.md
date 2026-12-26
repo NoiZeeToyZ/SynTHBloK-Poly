@@ -3,7 +3,7 @@
 A free VCV Rack 2 module by **NoiZee ToyZ**, part of **[SynTHBloK](https://github.com/NoiZeeToyZ/SynTHBloK)**.
 
 > **To use it, install SynTHBloK.** This repo shows the module's code, pictures and history. The module itself ships
-> in SynTHBloK 2.4.1, the one free plugin with all 31 NoiZee ToyZ modules, so it never shows up twice in your rack.
+> in SynTHBloK 2.4.3, the one free plugin with all 31 NoiZee ToyZ modules, so it never shows up twice in your rack.
 > In VCV Rack: **Library**, search **SynTHBloK**, **Add**. Or download it from the [SynTHBloK releases](https://github.com/NoiZeeToyZ/SynTHBloK/releases).
 
 <img src="images/Poly.png" height="380" alt="Poly in VCV Rack">
@@ -45,12 +45,16 @@ The screen shows the stack (STK), the chorus (CHO), its amount (AMT) and how man
 
 ## In this repo
 
-Module: **Poly**. Code as in SynTHBloK 2.4.1:
+Module: **Poly**. Code as in SynTHBloK 2.4.3:
 
 - [`src/BoldFont.hpp`](src/BoldFont.hpp)
 - [`src/JackRings.hpp`](src/JackRings.hpp)
+- [`src/MixLook.hpp`](src/MixLook.hpp)
 - [`src/NztGrayKnob.hpp`](src/NztGrayKnob.hpp)
+- [`src/NztLook.hpp`](src/NztLook.hpp)
+- [`src/NztSoftKey.hpp`](src/NztSoftKey.hpp)
 - [`src/NztTitleFont.hpp`](src/NztTitleFont.hpp)
+- [`src/NztWordKey.hpp`](src/NztWordKey.hpp)
 - [`src/OledUi.hpp`](src/OledUi.hpp)
 - [`src/PolyStack.hpp`](src/PolyStack.hpp)
 - [`src/SynTHBloK.hpp`](src/SynTHBloK.hpp)

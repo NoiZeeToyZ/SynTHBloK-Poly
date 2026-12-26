@@ -2,6 +2,8 @@
 #include "SynTHBloK.hpp"
 #include "SynTHBloKMix24.hpp"
 #include "OledUi.hpp"
+#include "NztSoftKey.hpp"
+#include "MixLook.hpp"
 #include "PolyStack.hpp"
 #include "BoldFont.hpp"
 
@@ -890,14 +892,14 @@ struct PolyOled : TransparentWidget {
         snprintf(vS, sizeof vS, "%d", voices);
         const char* names[4] = {"STK", "CHO", "AMT", "V"};
         const char* vals[4] = {stacks[preset], modes[clamp(mode, 0, 3)], amtS, vS};
-        const float cols[5] = {0.f, 0.30f, 0.58f, 0.82f, 1.f};
+        const float cols[5] = {0.f, 0.2795f, 0.5705f, 0.8675f, 1.f};
 
         float W = box.size.x, H = box.size.y;
-        oled::box(args, W, H);
+        const NVGcolor ink = nvgRGB(0xe6, 0xe6, 0xe6);
         nvgBeginPath(args.vg);
-        for (int i = 1; i < 4; i++)
-            oled::divider(args, W * cols[i], 2.f, W * cols[i], H - 2.f);
-        oled::dividerStroke(args);
+        nvgRoundedRect(args.vg, 0.f, 0.f, W, H, 2.f);
+        nvgFillColor(args.vg, nvgRGB(0x08, 0x08, 0x08));
+        nvgFill(args.vg);
 
         std::shared_ptr<window::Font> font = APP->window->uiFont;
         if (!font) return;
@@ -906,11 +908,11 @@ struct PolyOled : TransparentWidget {
             float x = W * cols[i] + 3.f;
             nvgTextAlign(args.vg, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
             nvgFontSize(args.vg, 6.f);
-            nvgFillColor(args.vg, oled::dim());
+            nvgFillColor(args.vg, ink);
             nvgText(args.vg, x, H * 0.5f, names[i], NULL);
             float nameW = nvgTextBounds(args.vg, 0.f, 0.f, names[i], NULL, NULL);
             nvgFontSize(args.vg, 7.5f);
-            nvgFillColor(args.vg, oled::amber());
+            nvgFillColor(args.vg, ink);
             nvgText(args.vg, x + nameW + 2.f, H * 0.5f, vals[i], NULL);
         }
     }
@@ -963,7 +965,7 @@ struct SynTHBloKPolyWidget : ModuleWidget {
         od->module = module;
         od->box.pos  = mm(2.5f, 101.8f);
         od->box.size = mm(40.72f, ::oled::kRow);
-        addChild(od);
+        mixlook::fsAddScreen(this, od);
 
         addParam(createParamCentered<PLK_T>(mm(8.f, 78.f),  module, SynTHBloKPoly::ATTACK_PARAM));
         addParam(createParamCentered<PLK_T>(mm(18.f, 78.f), module, SynTHBloKPoly::DECAY_PARAM));
